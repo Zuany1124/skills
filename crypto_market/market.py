@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# /// script
+# dependencies = ["requests", "tabulate"]
+# ///
 """加密货币实时行情工具 - 支持行情查询、K线、涨跌排行、自选股"""
 
 import argparse
@@ -19,7 +22,6 @@ TIMEOUT = 10
 # ── Helpers ──────────────────────────────────────────────────────────────────
 
 def fmt_price(price):
-    """格式化价格显示"""
     p = float(price)
     if p >= 1:
         return f"${p:,.2f}"
@@ -30,16 +32,12 @@ def fmt_price(price):
 
 
 def fmt_pct(pct):
-    """格式化百分比，带颜色"""
     p = float(pct)
     sign = "+" if p >= 0 else ""
-    color = "\033[32m" if p >= 0 else "\033[31m"
-    reset = "\033[0m"
-    return f"{color}{sign}{p:.2f}%{reset}"
+    return f"{sign}{p:.2f}%"
 
 
 def fmt_volume(vol):
-    """格式化成交量"""
     v = float(vol)
     if v >= 1e9:
         return f"${v/1e9:.2f}B"
@@ -51,7 +49,6 @@ def fmt_volume(vol):
 
 
 def api_get(url, params=None):
-    """统一请求封装"""
     try:
         resp = requests.get(url, params=params, timeout=TIMEOUT)
         resp.raise_for_status()
@@ -67,19 +64,21 @@ def api_get(url, params=None):
         sys.exit(1)
 
 
+def md_table(headers, rows):
+    """输出 Markdown 表格"""
+    print(tabulate(rows, headers=headers, tablefmt="pipe"))
+
+
 # ── Quote ────────────────────────────────────────────────────────────────────
 
 def cmd_quote(symbols):
-    """批量查询实时行情"""
     if not symbols:
         print("请提供至少一个交易对，例如: quote BTC ETH SOL")
         return
 
-    # 转为 Binance 交易对格式
     pairs = [s.upper() + "USDT" for s in symbols]
     data = api_get(f"{BINANCE_BASE}/api/v3/ticker/24hr")
 
-    # 过滤目标交易对
     pair_set = set(pairs)
     results = [t for t in data if t["symbol"] in pair_set]
 
@@ -87,10 +86,10 @@ def cmd_quote(symbols):
         print(f"未找到交易对: {', '.join(symbols)}")
         return
 
-    # 按输入顺序排列
     order = {p: i for i, p in enumerate(pairs)}
     results.sort(key=lambda t: order.get(t["symbol"], 999))
 
+    print(f"## 实时行情\n")
     rows = []
     for t in results:
         sym = t["symbol"].replace("USDT", "")
@@ -103,8 +102,7 @@ def cmd_quote(symbols):
             fmt_price(t["lowPrice"]),
         ])
 
-    headers = ["Symbol", "Price", "24h%", "Volume(USDT)", "High", "Low"]
-    print(tabulate(rows, headers=headers, tablefmt="simple"))
+    md_table(["Symbol", "Price", "24h%", "Volume(USDT)", "High", "Low"], rows)
 
 
 # ── Kline ────────────────────────────────────────────────────────────────────
@@ -112,28 +110,7 @@ def cmd_quote(symbols):
 VALID_INTERVALS = {"1m", "5m", "15m", "1h", "4h", "1d"}
 
 
-def ascii_chart(closes, height=10):
-    """简易 ASCII 走势图"""
-    if len(closes) < 2:
-        return ""
-    mn, mx = min(closes), max(closes)
-    spread = mx - mn if mx != mn else 1
-    lines = []
-    for row in range(height, -1, -1):
-        threshold = mn + spread * row / height
-        line = ""
-        for c in closes:
-            if c >= threshold:
-                line += "█"
-            else:
-                line += " "
-        price_label = f" {fmt_price(threshold)}" if row in (0, height // 2, height) else ""
-        lines.append(line + price_label)
-    return "\n".join(lines)
-
-
 def cmd_kline(symbol, interval, limit):
-    """查询K线历史数据"""
     if interval not in VALID_INTERVALS:
         print(f"无效间隔: {interval}，支持: {', '.join(sorted(VALID_INTERVALS))}")
         return
@@ -149,32 +126,23 @@ def cmd_kline(symbol, interval, limit):
         print(f"未找到 {symbol} 的K线数据")
         return
 
+    print(f"## {symbol.upper()}/USDT K线 ({interval}, 最近{limit}根)\n")
     rows = []
-    closes = []
     for k in data:
         ts = datetime.fromtimestamp(k[0] / 1000).strftime("%m-%d %H:%M")
         o, h, l, c, vol = k[1], k[2], k[3], k[4], k[5]
-        closes.append(float(c))
         rows.append([ts, fmt_price(o), fmt_price(h), fmt_price(l), fmt_price(c), fmt_volume(vol)])
 
-    headers = ["Time", "Open", "High", "Low", "Close", "Volume"]
-    print(f"\n{symbol.upper()}/USDT  {interval}  最近{limit}根K线")
-    print(tabulate(rows, headers=headers, tablefmt="simple"))
-
-    # ASCII 走势图
-    print(f"\n{'─' * 40} 走势图 {'─' * 40}")
-    print(ascii_chart(closes, height=12))
-    print()
+    md_table(["Time", "Open", "High", "Low", "Close", "Volume"], rows)
 
 
 # ── Top ──────────────────────────────────────────────────────────────────────
 
 def cmd_top(limit, sort_by):
-    """涨跌幅排行"""
     data = api_get(f"{COINGECKO_BASE}/coins/markets", {
         "vs_currency": "usd",
         "order": "market_cap_desc",
-        "per_page": min(limit * 2, 250),  # 多取一些以便排序后截取
+        "per_page": min(limit * 2, 250),
         "page": 1,
         "sparkline": "false",
         "price_change_percentage": "24h,7d",
@@ -184,13 +152,15 @@ def cmd_top(limit, sort_by):
         print("未获取到排行数据")
         return
 
-    # 排序
     if sort_by == "gainers":
         data.sort(key=lambda c: c.get("price_change_percentage_24h") or 0, reverse=True)
     elif sort_by == "losers":
         data.sort(key=lambda c: c.get("price_change_percentage_24h") or 0)
 
     data = data[:limit]
+
+    title = "涨幅榜" if sort_by == "gainers" else "跌幅榜" if sort_by == "losers" else "市值排行"
+    print(f"## {title} Top {limit}\n")
 
     rows = []
     for i, c in enumerate(data, 1):
@@ -206,16 +176,12 @@ def cmd_top(limit, sort_by):
             fmt_volume(mcap),
         ])
 
-    title = "涨幅榜" if sort_by == "gainers" else "跌幅榜" if sort_by == "losers" else "市值排行"
-    headers = ["#", "Symbol", "Price", "24h%", "7d%", "Market Cap"]
-    print(f"\n{title} Top {limit}")
-    print(tabulate(rows, headers=headers, tablefmt="simple"))
+    md_table(["#", "Symbol", "Price", "24h%", "7d%", "Market Cap"], rows)
 
 
 # ── Watch ────────────────────────────────────────────────────────────────────
 
 def load_watchlist():
-    """加载自选股列表"""
     if os.path.exists(WATCHLIST_PATH):
         with open(WATCHLIST_PATH, "r") as f:
             return json.load(f)
@@ -223,13 +189,11 @@ def load_watchlist():
 
 
 def save_watchlist(symbols):
-    """保存自选股列表"""
     with open(WATCHLIST_PATH, "w") as f:
         json.dump(symbols, f, indent=2)
 
 
 def cmd_watch(action=None, symbols=None):
-    """自选股管理"""
     wl = load_watchlist()
 
     if action == "add" and symbols:
@@ -242,7 +206,7 @@ def cmd_watch(action=None, symbols=None):
         save_watchlist(wl)
         if added:
             print(f"已添加: {', '.join(added)}")
-        print(f"当前自选: {', '.join(wl)}")
+        print(f"\n**当前自选**: {', '.join(wl)}")
         return
 
     if action == "remove" and symbols:
@@ -255,15 +219,15 @@ def cmd_watch(action=None, symbols=None):
         save_watchlist(wl)
         if removed:
             print(f"已移除: {', '.join(removed)}")
-        print(f"当前自选: {', '.join(wl) if wl else '(空)'}")
+        print(f"\n**当前自选**: {', '.join(wl) if wl else '(空)'}")
         return
 
-    # 无子命令 → 显示自选行情
     if not wl:
         print("自选股为空，使用 watch add BTC ETH 添加")
         return
 
-    print(f"自选股: {', '.join(wl)}\n")
+    print(f"## 自选股行情\n")
+    print(f"**自选列表**: {', '.join(wl)}\n")
     cmd_quote(wl)
 
 
@@ -273,22 +237,18 @@ def main():
     parser = argparse.ArgumentParser(description="加密货币实时行情工具")
     sub = parser.add_subparsers(dest="command")
 
-    # quote
     p_quote = sub.add_parser("quote", help="批量查询实时行情")
     p_quote.add_argument("symbols", nargs="+", help="交易对，如 BTC ETH SOL")
 
-    # kline
     p_kline = sub.add_parser("kline", help="K线历史数据")
     p_kline.add_argument("symbol", help="交易对，如 BTC")
     p_kline.add_argument("--interval", "-i", default="1h", help="K线间隔: 1m,5m,15m,1h,4h,1d (默认 1h)")
     p_kline.add_argument("--limit", "-l", type=int, default=20, help="K线数量 (默认 20)")
 
-    # top
     p_top = sub.add_parser("top", help="涨跌幅排行")
     p_top.add_argument("--limit", "-l", type=int, default=20, help="显示数量 (默认 20)")
     p_top.add_argument("--sort", "-s", choices=["gainers", "losers"], default="gainers", help="排序方式")
 
-    # watch
     p_watch = sub.add_parser("watch", help="自选股管理")
     p_watch.add_argument("action", nargs="?", choices=["add", "remove"], help="操作: add/remove")
     p_watch.add_argument("symbols", nargs="*", help="交易对")
