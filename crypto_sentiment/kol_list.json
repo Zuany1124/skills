@@ -1,0 +1,70 @@
+{
+  "kols": [
+    {
+      "handle": "CryptoCapo_",
+      "name": "Capo",
+      "tag": "analyst",
+      "lang": "en"
+    },
+    {
+      "handle": "PeterLBrandt",
+      "name": "Peter Brandt",
+      "tag": "trader",
+      "lang": "en"
+    },
+    {
+      "handle": "lookonchain",
+      "name": "Lookonchain",
+      "tag": "onchain",
+      "lang": "en"
+    },
+    {
+      "handle": "WuBlockchain",
+      "name": "Wu Blockchain",
+      "tag": "media",
+      "lang": "en"
+    },
+    {
+      "handle": "coaborin",
+      "name": "Cobie",
+      "tag": "trader",
+      "lang": "en"
+    },
+    {
+      "handle": "inversebrah",
+      "name": "inversebrah",
+      "tag": "analyst",
+      "lang": "en"
+    },
+    {
+      "handle": "bitfish1",
+      "name": "Shenyu",
+      "tag": "whale",
+      "lang": "zh"
+    },
+    {
+      "handle": "0xNingNing",
+      "name": "Ning",
+      "tag": "analyst",
+      "lang": "zh"
+    },
+    {
+      "handle": "Phyrex_Ni",
+      "name": "Phyrex",
+      "tag": "analyst",
+      "lang": "zh"
+    },
+    {
+      "handle": "CryptoPainter_X",
+      "name": "CryptoPainter",
+      "tag": "analyst",
+      "lang": "zh"
+    },
+    {
+      "handle": "Murphychen888",
+      "name": "Murphy",
+      "tag": "analyst",
+      "lang": "zh"
+    }
+  ]
+}

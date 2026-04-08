@@ -3,7 +3,7 @@ name: crypto-market
 description: 查询加密货币实时行情、K线、涨跌榜、自选股。触发词：行情、价格、K线、涨跌、crypto、quote
 user-invocable: true
 argument-hint: [quote|kline|top|watch] [symbols...]
-allowed-tools: Bash(python *)
+allowed-tools: Bash(uv run *)
 ---
 
 # 加密货币实时行情
@@ -14,13 +14,13 @@ allowed-tools: Bash(python *)
 
 将用户的请求转换为以下命令之一执行：
 
-- **行情查询**: `python scripts/market.py quote BTC ETH SOL`
-- **K线数据**: `python scripts/market.py kline BTC --interval 1h --limit 20`
-- **涨跌排行**: `python scripts/market.py top --limit 20 --sort gainers`
+- **行情查询**: `uv run crypto-market/scripts/market.py quote BTC ETH SOL`
+- **K线数据**: `uv run crypto-market/scripts/market.py kline BTC --interval 1h --limit 20`
+- **涨跌排行**: `uv run crypto-market/scripts/market.py top --limit 20 --sort gainers`
 - **自选股管理**:
-  - `python scripts/market.py watch add BTC ETH`
-  - `python scripts/market.py watch remove ETH`
-  - `python scripts/market.py watch` (查看自选行情)
+  - `uv run crypto-market/scripts/market.py watch add BTC ETH`
+  - `uv run crypto-market/scripts/market.py watch remove ETH`
+  - `uv run crypto-market/scripts/market.py watch` (查看自选行情)
 
 ## 参数说明
 
